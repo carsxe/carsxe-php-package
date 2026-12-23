@@ -212,32 +212,4 @@ class Carsxe
     {
         return $this->get('v1/ymm-options', $params);
     }
-
-    // Required: vin
-    // Optional: include
-    public function ownershipVin(array $params): array
-    {
-        return $this->get('v1/ownership/vin', $params);
-    }
-
-    // Required: first_name, last_name, address, zip
-    // Optional: include
-    public function ownershipPerson(array $params): array
-    {
-        return $this->get('v1/ownership/person', $params);
-    }
-
-    // Required: address, zip
-    // Optional: include, variant
-    public function ownershipAddress(array $params): array
-    {
-        return $this->get('v1/ownership/address', $params);
-    }
-
-    // Required: zip
-    // Optional: gender, min_age, max_age, income, page, limit, include, variant
-    public function ownershipZip(array $params): array
-    {
-        return $this->get('v1/ownership/zip', $params);
-    }
 }
