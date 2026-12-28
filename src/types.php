@@ -57,7 +57,7 @@ class Types
 
     public const SpecsInput = [
         'vin' => 'string', // Required - Vehicle Identification Number
-        'deepData' => 'optional', // Optional - Enable deep data retrieval
+        'deepdata' => 'optional', // Optional - Enable deep data retrieval
         'disableIntVINDecoding' => 'optional', // Optional - Disable international VIN decoding
     ];
 
