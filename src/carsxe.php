@@ -24,32 +24,51 @@ class Carsxe
     private function buildUrl(string $endpoint, array $params = []): string
     {
         // Ensure key and source are always included in the query
-        $query = array_merge(
-            ['key' => $this->getApiKey(), 'source' => 'php'],
-            $params
-        );
+        $defaults = array_diff_key(['key' => $this->getApiKey(), 'source' => 'php'], $params);
 
-        // Build the URL with query params
-        $queryString = http_build_query($query);
+        // http_build_query can throw on bad params, and the stack trace has its arguments. Encode the key apart from them.
+        $queryString = trim(http_build_query($defaults) . '&' . http_build_query($params), '&');
         return $this->getApiBaseUrl() . '/' . $endpoint . '?' . $queryString;
+    }
+
+    // Takes the endpoint, not the URL: arguments appear in stack traces, and the URL has the API key.
+    private function fetch(string $endpoint, array $params, $context = null): string
+    {
+        $url = $this->buildUrl($endpoint, $params);
+        $warnings = [];
+
+        // PHP's own warnings show the full URL. Collect them so that no other handler or log gets them.
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+            return true;
+        });
+        try {
+            $response = file_get_contents($url, false, $context);
+        } finally {
+            restore_error_handler();
+        }
+
+        // Keep the reason, such as the HTTP status, but remove query strings.
+        $reason = trim(preg_replace('/\?[^\s)]*/', '', implode('; ', $warnings)));
+
+        if ($response === false) {
+            throw new \Exception("Failed to fetch API response from {$this->getApiBaseUrl()}/$endpoint: $reason");
+        }
+        if ($reason !== '') {
+            // For example, the connection was lost while reading the response.
+            trigger_error($reason, E_USER_WARNING);
+        }
+
+        return $response;
     }
 
     private function get(string $endpoint, array $params): array
     {
-        $url = $this->buildUrl($endpoint, $params);
-        $response = file_get_contents($url);
-
-        if ($response === false) {
-            throw new \Exception("Failed to fetch API response from $url");
-        }
-
-        return json_decode($response, true);
+        return json_decode($this->fetch($endpoint, $params), true);
     }
 
     private function post(string $endpoint, array $body): array
     {
-        $url = $this->buildUrl($endpoint, []);
-
         $context = stream_context_create([
             'http' => [
                 'method' => 'POST',
@@ -58,13 +77,7 @@ class Carsxe
             ],
         ]);
 
-        $response = file_get_contents($url, false, $context);
-
-        if ($response === false) {
-            throw new \Exception("Failed to fetch API response from $url");
-        }
-
-        return json_decode($response, true);
+        return json_decode($this->fetch($endpoint, [], $context), true);
     }
 
     public function specs(array $params): array
@@ -106,7 +119,6 @@ class Carsxe
 
     public function plateImageRecognition(array $params): array
     {
-        $url = $this->buildUrl('platerecognition', []);
         $data = ['upload_url' => $params['upload_url']];
 
         $context = stream_context_create([
@@ -117,18 +129,11 @@ class Carsxe
             ],
         ]);
 
-        $response = file_get_contents($url, false, $context);
-
-        if ($response === false) {
-            throw new \Exception("Failed to fetch API response from $url");
-        }
-
-        return json_decode($response, true);
+        return json_decode($this->fetch('platerecognition', [], $context), true);
     }
 
     public function vinOcr(array $params): array
     {
-        $url = $this->buildUrl('v1/vinocr', []);
         $data = ['upload_url' => $params['upload_url']];
 
         $context = stream_context_create([
@@ -139,13 +144,7 @@ class Carsxe
             ],
         ]);
 
-        $response = file_get_contents($url, false, $context);
-
-        if ($response === false) {
-            throw new \Exception("Failed to fetch API response from $url");
-        }
-
-        return json_decode($response, true);
+        return json_decode($this->fetch('v1/vinocr', [], $context), true);
     }
 
     public function yearMakeModel(array $params): array
@@ -197,14 +196,7 @@ class Carsxe
     // Required: batchId — returns CSV text
     public function downloadBulkRecallBatch(array $params): string
     {
-        $url = $this->getBulkRecallBatchDownloadUrl($params);
-        $response = file_get_contents($url);
-
-        if ($response === false) {
-            throw new \Exception("Failed to fetch API response from $url");
-        }
-
-        return $response;
+        return $this->fetch('v1/recalls-batch/download', $params);
     }
 
     // Optional: dimension, year, make, model

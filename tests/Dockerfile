@@ -4,5 +4,5 @@ ARG PHP
 FROM php:${PHP}-cli
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --from=busybox:musl /bin/busybox /usr/local/bin/unzip
-COPY install.sh stub.php /test/
+COPY install.sh stub.php key-leak.php /test/
 CMD ["bash", "/test/install.sh"]

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests the package like a customer: installs its zip archive with Composer in an
 # empty project, runs the README example without changing it and loads the classes
-# with the autoloader and by file path.
+# with the autoloader and by file path. Then makes requests fail and checks that
+# the API key is not shown.
 # A local HTTPS stub answers as api.carsxe.com, so there is no real API call or key.
 #
 # Run it from the mono root. git archive also makes the zip that GitHub serves to
@@ -42,7 +43,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=api.carsxe.com \
   -addext subjectAltName=DNS:api.carsxe.com -keyout "$work/key.pem" -out "$work/cert.pem" 2>/dev/null
 cat "$work/cert.pem" "$work/key.pem" > "$work/server.pem"
 php "$(dirname "$0")/stub.php" "$work/server.pem" > "$work/stub.log" 2>&1 &
-trap 'kill %1 2>/dev/null || true; rm -rf "$work"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
 for _ in {1..50}; do grep -qs ready "$work/stub.log" && break; sleep 0.1; done
 grep -q ready "$work/stub.log" || { cat "$work/stub.log"; exit 1; }
 
@@ -80,4 +81,26 @@ check "autoloader, then require_once" "$autoload $once $use"
 check "require_once, then autoloader" "$once $autoload $use"
 check "autoloader, then require before first use" "$autoload require '$src/carsxe.php'; require '$src/types.php'; $use"
 check "require_once after the autoloader loaded the classes" "$autoload ${use/echo/$once echo}"
+
+# Make each request path fail with a fake key. The second key changes when it is URL-encoded.
+# Nothing listens on port 1.
+leak="$(dirname "$0")/key-leak.php"
+php -S 127.0.0.1:8401 "$leak" > /dev/null 2>&1 &
+for _ in {1..50}; do (: < /dev/tcp/127.0.0.1/8401) 2>/dev/null && break; sleep 0.1; done
+for key in fake_key_123 fake/key+456=; do
+  encoded=$(php -r 'echo urlencode($argv[1]);' "$key")
+  for failure in "8401 401 Unauthorized" "1 Connection refused"; do
+    port=${failure%% *} reason=${failure#* }
+    for call in specs:specs submitBulkRecallBatch:v1/recalls-batch/submit plateImageRecognition:platerecognition \
+      vinOcr:v1/vinocr downloadBulkRecallBatch:v1/recalls-batch/download; do
+      out=$(php -d error_reporting=-1 -d display_errors=1 -d log_errors=1 -d zend.exception_ignore_args=0 \
+        -d zend.exception_string_param_max_len=100000 "$leak" "${call%%:*}" "$key" "http://127.0.0.1:$port" 2>&1) || true
+      name="no key in ${call%%:*}, $reason, $key"
+      if grep -qF -e "$key" -e "$encoded" <<< "$out"; then echo "FAIL $name: the key is shown"; failed=1
+      elif ! grep -q "^Exception: Failed to fetch API response from http://127.0.0.1:$port/${call#*:}: .*$reason" <<< "$out"; then
+        echo "FAIL $name: $out"; failed=1
+      else echo "PASS $name"; fi
+    done
+  done
+done
 exit "$failed"
