@@ -10,9 +10,7 @@
     "source": "https://github.com/carsxe/carsxe-php-package"
   },
   "autoload": {
-    "psr-4": {
-      "CarsxeDeveloper\\Carsxe\\": "src/"
-    }
+    "classmap": ["src/"]
   },
   "authors": [
     {

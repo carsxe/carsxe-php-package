@@ -18,6 +18,12 @@ composer require carsxe/carsxe
 
 This will automatically download the library and its dependencies into your project.
 
+If you installed the library on PHP 8 and got version 0.1.0 (saved as `^0.1.0` in your `composer.json`), run this once to upgrade:
+
+```bash
+composer require carsxe/carsxe:^2.0
+```
+
 ---
 
 ## Usage
@@ -27,6 +33,7 @@ This will automatically download the library and its dependencies into your proj
 To start using the CarsXE API, include Composer's autoloader and create an instance of the `Carsxe` class with your API key:
 
 ```php
+<?php
 require_once __DIR__ . '/vendor/autoload.php';
 use CarsxeDeveloper\Carsxe\Carsxe;
 
