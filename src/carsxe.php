@@ -199,6 +199,14 @@ class Carsxe
         return $this->get('v2/marketvalue', $params);
     }
 
+    // Legacy v1 endpoint. Use marketValue (v2) for new code.
+    // Required: vin
+    // Optional: format (keep the default, json, because this method parses JSON)
+    public function marketValueV1(array $params): array
+    {
+        return $this->get('marketvalue', $this->checkParams($params, ['vin']));
+    }
+
     public function history(array $params): array
     {
         return $this->get('history', $params);

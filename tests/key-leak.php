@@ -48,7 +48,7 @@ set_error_handler(function ($level, $message) {
 
 try {
     $method = $argv[1];
-    (new LocalCarsxe($argv[2]))->$method(['batchId' => 'test', 'upload_url' => 'https://example.test/car.jpg', 'vins' => ['test']]);
+    (new LocalCarsxe($argv[2]))->$method(['vin' => 'test', 'batchId' => 'test', 'upload_url' => 'https://example.test/car.jpg', 'vins' => ['test']]);
 } catch (Throwable $e) {
     echo get_class($e), ': ', $e->getMessage(), "\n\n$e\n";
     for (; $e; $e = $e->getPrevious()) {

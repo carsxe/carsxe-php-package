@@ -61,6 +61,12 @@ $hookJson = '"https:\/\/example.com\/hook"';
 
 // PHP method, HTTP method, path, params, and the exact query string (GET) or JSON body (POST, DELETE)
 $cases = [
+    ['marketValue', 'GET', '/v2/marketvalue', ['vin' => 'VIN', 'state' => 'CA'], 'vin=VIN&state=CA'],
+    ['marketValueV1', 'GET', '/marketvalue', ['vin' => 'VIN'], 'vin=VIN'],
+    ['marketValueV1', 'GET', '/marketvalue', ['vin' => 'VIN', 'format' => 'json'], 'vin=VIN&format=json'],
+    // The API can answer with JSON when XML was requested. It ignores the case of format.
+    ['marketValueV1', 'GET', '/marketvalue', ['vin' => 'VIN', 'format' => 'xml'], 'vin=VIN&format=xml'],
+    ['marketValueV1', 'GET', '/marketvalue', ['vin' => 'VIN', 'format' => 'XML'], 'vin=VIN&format=XML'],
     ['recallsCampaigns', 'GET', '/v1/recalls-campaigns', ['make' => 'land rover', 'code' => '37M2'], 'make=land+rover&code=37M2'],
     ['recallsCampaignsBulk', 'POST', '/v1/recalls-campaigns/bulk', ['make' => 'volkswagen', 'codes' => ['37M2', '24TT']], '{"make":"volkswagen","codes":["37M2","24TT"]}'],
     ['vehicleDimensions', 'GET', '/v1/vehicle/dimensions', ['vin' => 'VIN'], 'vin=VIN'],
@@ -120,6 +126,7 @@ check(
 );
 
 $required = [
+    'marketValueV1' => ['vin'],
     'recallsCampaigns' => ['make', 'code'],
     'recallsCampaignsBulk' => ['make', 'codes'],
     'vehicleClassify' => ['upload_url'],

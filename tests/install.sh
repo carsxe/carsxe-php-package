@@ -113,7 +113,7 @@ for key in fake_key_123 fake/key+456=; do
     "8401/empty|$json|Syntax error" \
     "8401/json-string|$json|expected an object or array$"; do
     IFS='|' read -r base message reason <<< "$failure"
-    for call in specs:specs submitBulkRecallBatch:v1/recalls-batch/submit plateImageRecognition:platerecognition \
+    for call in specs:specs marketValueV1:marketvalue submitBulkRecallBatch:v1/recalls-batch/submit plateImageRecognition:platerecognition \
       vinOcr:v1/vinocr watchlistUnregister:v1/watchlist/unregister downloadBulkRecallBatch:v1/recalls-batch/download; do
       # The CSV download does not read JSON.
       if [[ $call = download* && $message = "$json" ]]; then continue; fi

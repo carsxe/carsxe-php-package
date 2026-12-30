@@ -133,6 +133,28 @@ $marketValue = $carsxe->marketValue(['vin' => 'WBAFR7C57CC811956', 'state' => 'C
 
 ---
 
+### `marketValueV1` – Legacy market value (v1)
+
+This is the legacy v1 endpoint (`GET /marketvalue`). It still works for existing integrations. For new code, use `marketValue` (v2), which also supports `state`, `mileage` and `condition`.
+
+> **Version note:** This method needs the next `carsxe/carsxe` release after 2.0.2. In 2.0.2 and earlier, calling it throws an `Error` (`Call to undefined method`).
+
+**Required:**
+
+- `vin`
+
+**Optional:**
+
+- `format` — keep the default, `json`. This SDK parses JSON, so `xml` fails
+
+**Example:**
+
+```php
+$marketValueV1 = $carsxe->marketValueV1(['vin' => 'WBAFR7C57CC811956']);
+```
+
+---
+
 ### `history` – Retrieve [vehicle history](https://carsxe.com/vehicle-history)
 
 **Required:**
