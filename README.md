@@ -409,9 +409,344 @@ $variants = $carsxe->ymmOptions(['year' => '2026', 'make' => 'Toyota', 'model' =
 
 ---
 
+> **Version note:** The 14 methods below, from `recallsCampaigns` to `watchlistEvents`, need the next `carsxe/carsxe` release after 2.0.2. In 2.0.2 and earlier, calling them throws an `Error` (`Call to undefined method`).
+
+### `recallsCampaigns` – Look up a manufacturer [recall campaign](https://carsxe.com/recalls-campaigns) code
+
+`GET /v1/recalls-campaigns`
+
+**Required:**
+
+- `make`
+- `code`
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$campaign = $carsxe->recallsCampaigns(['make' => 'volkswagen', 'code' => '37M2']);
+```
+
+---
+
+### `recallsCampaignsBulk` – Look up 1 to 100 [recall campaign](https://carsxe.com/recalls-campaigns) codes for one make
+
+`POST /v1/recalls-campaigns/bulk`
+
+**Required:**
+
+- `make`
+- `codes` (array of 1 to 100 codes)
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$campaigns = $carsxe->recallsCampaignsBulk(['make' => 'volkswagen', 'codes' => ['37M2', '37M3']]);
+```
+
+---
+
+### `vehicleDimensions` – Get measurements, parking category and weight class
+
+`GET /v1/vehicle/dimensions`
+
+**Required (exactly one set):**
+
+- `vin`
+- or `plate` and `state` (US)
+- or `year`, `make`, `model` and `trim`
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$dimensions = $carsxe->vehicleDimensions(['vin' => '3TMKB5FNXRM012539']);
+```
+
+---
+
+### `vehicleClassify` – Get the same dimensions data from a photo of one US plate
+
+`POST /v1/vehicle/classify`
+
+**Required:**
+
+- `upload_url` (public image URL)
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$classified = $carsxe->vehicleClassify(['upload_url' => 'https://example.com/us-plate.jpg']);
+```
+
+---
+
+### `vehicleTco` – Project the [total cost of ownership](https://carsxe.com/vehicle-tco)
+
+`GET /v1/vehicle/tco`
+
+Available on request.
+
+**Required:**
+
+- `vin`
+- `zip` (string, to keep leading zeros)
+- `annual_miles`
+
+**Optional:**
+
+- `years`
+
+**Example:**
+
+```php
+$tco = $carsxe->vehicleTco(['vin' => '4T1BF1FK6HU280187', 'zip' => '20878', 'annual_miles' => 12000]);
+```
+
+---
+
+### `collateralScore` – Score vehicle collateral risk for lenders
+
+`POST /v1/vehicle/collateral-score`
+
+Available on request.
+
+**Required:**
+
+- `vin`
+- `mileage`
+- `zip` (string, to keep leading zeros)
+
+**Optional:**
+
+- `loan_term_months`
+
+**Example:**
+
+```php
+$loan = ['vin' => '3TMKB5FNXRM012539', 'mileage' => 42000, 'zip' => '20878', 'loan_term_months' => 48];
+$score = $carsxe->collateralScore($loan);
+```
+
+---
+
+### `submitCollateralScoreBatch` – Score 1 to 500 vehicles in one batch
+
+`POST /v1/vehicle/collateral-score/batch`
+
+Available on request.
+
+**Required:**
+
+- `vehicles` (array of arrays with the `collateralScore` parameters)
+
+**Optional:**
+
+- `webhook_url`
+
+**Example:**
+
+```php
+$scoreBatch = $carsxe->submitCollateralScoreBatch(['vehicles' => [$loan]]);
+```
+
+---
+
+### `getCollateralScoreBatchStatus` – Get batch progress and results
+
+`GET /v1/vehicle/collateral-score/batch`
+
+Available on request.
+
+**Required:**
+
+- `batch_id`
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$scoreResults = $carsxe->getCollateralScoreBatchStatus(['batch_id' => $scoreBatch['batch_id']]);
+```
+
+---
+
+### `watchlistRegister` – Monitor 1 to 25 VINs and get webhooks for recall and value changes
+
+`POST /v1/watchlist/register`
+
+VIN Watchlist requires credit billing. Store the `webhook_secret` returned for each VIN. You need it to verify webhooks.
+
+**Required:**
+
+- `vins` (array of 1 to 25 VINs)
+- `events` (array of `recall_new`, `recall_remedy_available`, `value_shift`)
+- `webhook_url`
+
+**Optional:**
+
+- `value_alert` (array with `interval_days`, `threshold_percent`, `comparison_days`; only with `value_shift`)
+- `metadata` (associative array)
+
+**Example:**
+
+```php
+$registered = $carsxe->watchlistRegister([
+    'vins' => ['1HGCV1F34LA000001'],
+    'events' => ['recall_new', 'recall_remedy_available', 'value_shift'],
+    'webhook_url' => 'https://example.com/webhooks/carsxe-watchlist',
+    'value_alert' => ['interval_days' => 7, 'threshold_percent' => 8, 'comparison_days' => 30],
+]);
+```
+
+---
+
+### `watchlistUnregister` – Stop monitoring 1 to 25 VINs
+
+`DELETE /v1/watchlist/unregister`
+
+**Required:**
+
+- `vins` (array of 1 to 25 VINs)
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$carsxe->watchlistUnregister(['vins' => ['1HGCV1F34LA000001']]);
+```
+
+---
+
+### `watchlist` – List monitored VINs
+
+`GET /v1/watchlist`
+
+**Required:**
+
+- None
+
+**Optional:**
+
+- `limit`
+- `cursor` (the `next_cursor` of the previous page)
+
+**Example:**
+
+```php
+$watched = $carsxe->watchlist(['limit' => 25]);
+```
+
+---
+
+### `watchlistDashboard` – Get a summary of the monitored fleet
+
+`GET /v1/watchlist/dashboard`
+
+**Required:**
+
+- None
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$fleet = $carsxe->watchlistDashboard();
+```
+
+---
+
+### `watchlistTest` – Send a test webhook event for a registered VIN
+
+`POST /v1/watchlist/test`
+
+**Required:**
+
+- `vin`
+
+**Optional:**
+
+- None
+
+**Example:**
+
+```php
+$carsxe->watchlistTest(['vin' => '1HGCV1F34LA000001']);
+```
+
+---
+
+### `watchlistEvents` – List webhook events and delivery status
+
+`GET /v1/watchlist/events`
+
+**Required:**
+
+- None
+
+**Optional:**
+
+- `limit`
+- `cursor` (the `next_cursor` of the previous page)
+
+**Example:**
+
+```php
+$events = $carsxe->watchlistEvents(['limit' => 25]);
+```
+
+---
+
+## Timeout
+
+> **Version note:** This section needs the next `carsxe/carsxe` release after 2.0.2.
+
+Requests wait up to 600 seconds to connect and for each read of the response, so slow batch calls can finish. To change this for one client:
+
+```php
+$carsxe->setTimeout(30); // seconds
+```
+
+If your app changed PHP's `default_socket_timeout` from its default of 60, the client uses that value until you call `setTimeout`.
+
+---
+
+## Errors
+
+A failed request, including any 4xx or 5xx response, throws an `Exception` with the reason and, if there is one, the HTTP status code. From the next release after 2.0.2:
+
+- Error messages never contain the request URL or your API key.
+- A response that is not valid JSON throws an `Exception` that starts with `Invalid JSON in API response`.
+- The 14 newest methods throw an `InvalidArgumentException` when a required parameter is missing.
+
+---
+
 ### Notes
 
-- **Parameter Names**: Use parameter names exactly as shown in this README to avoid errors.
+- **Parameter Names**: Use parameter names exactly as shown in this README to avoid errors. The client always sends its own `key` and `source`, so parameters with these names are ignored.
 - **Autoloader**: Add `require_once __DIR__ . '/vendor/autoload.php';` at the top of your script if not already included by your framework or tool.
 - **Response Format**: All API responses are PHP arrays for easy access and manipulation.
 

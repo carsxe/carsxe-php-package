@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests the package like a customer: installs its zip archive with Composer in an
 # empty project, runs the README example without changing it and loads the classes
-# with the autoloader and by file path. Then makes requests fail and checks that
-# the API key is not shown.
+# with the autoloader and by file path. Then checks the request that each method sends,
+# makes requests fail and checks that the API key is not shown.
 # A local HTTPS stub answers as api.carsxe.com, so there is no real API call or key.
 #
 # Run it from the mono root. git archive also makes the zip that GitHub serves to
@@ -82,23 +82,46 @@ check "require_once, then autoloader" "$once $autoload $use"
 check "autoloader, then require before first use" "$autoload require '$src/carsxe.php'; require '$src/types.php'; $use"
 check "require_once after the autoloader loaded the classes" "$autoload ${use/echo/$once echo}"
 
+server() {
+  php -S "127.0.0.1:$1" "$2" > /dev/null 2>&1 &
+  for _ in {1..50}; do (: < "/dev/tcp/127.0.0.1/$1") 2>/dev/null && return; sleep 0.1; done
+}
+tests=$(dirname "$0")
+
+server 8402 "$tests/endpoints.php"
+php -d error_reporting=-1 -d display_errors=1 "$tests/endpoints.php" http://127.0.0.1:8402 || failed=1
+
 # Make each request path fail with a fake key. The second key changes when it is URL-encoded.
+# Each failure is the base URL without http://127.0.0.1: and the start of the error message.
 # Nothing listens on port 1.
-leak="$(dirname "$0")/key-leak.php"
-php -S 127.0.0.1:8401 "$leak" > /dev/null 2>&1 &
-for _ in {1..50}; do (: < /dev/tcp/127.0.0.1/8401) 2>/dev/null && break; sleep 0.1; done
+leak="$tests/key-leak.php"
+server 8401 "$leak"
+fetch="Failed to fetch API response for" json="Invalid JSON in API response for"
 for key in fake_key_123 fake/key+456=; do
-  encoded=$(php -r 'echo urlencode($argv[1]);' "$key")
-  for failure in "8401 401 Unauthorized" "1 Connection refused"; do
-    port=${failure%% *} reason=${failure#* }
+  form=$(php -r 'echo urlencode($argv[1]);' "$key")
+  for failure in \
+    "8401/401|$fetch|HTTP request failed! HTTP/1.[01] 401$" \
+    "1|$fetch|Connection refused" \
+    "8401/redirect-404|$fetch|HTTP request failed! HTTP/1.[01] 404$" \
+    "8401/redirect-refused|$fetch|after a redirect$" \
+    "8401/redirect-bad-host|$fetch|after a redirect$" \
+    "8401/redirect-bad-url|$fetch|after a redirect$" \
+    "8401/redirect-not-http|$fetch|after a redirect$" \
+    "8401/redirect-loop|$fetch|after a redirect$" \
+    "8401/redirect-invalid-json|$json|Syntax error" \
+    "8401/invalid-json|$json|Syntax error" \
+    "8401/empty|$json|Syntax error" \
+    "8401/json-string|$json|expected an object or array$"; do
+    IFS='|' read -r base message reason <<< "$failure"
     for call in specs:specs submitBulkRecallBatch:v1/recalls-batch/submit plateImageRecognition:platerecognition \
-      vinOcr:v1/vinocr downloadBulkRecallBatch:v1/recalls-batch/download; do
+      vinOcr:v1/vinocr watchlistUnregister:v1/watchlist/unregister downloadBulkRecallBatch:v1/recalls-batch/download; do
+      # The CSV download does not read JSON.
+      if [[ $call = download* && $message = "$json" ]]; then continue; fi
       out=$(php -d error_reporting=-1 -d display_errors=1 -d log_errors=1 -d zend.exception_ignore_args=0 \
-        -d zend.exception_string_param_max_len=100000 "$leak" "${call%%:*}" "$key" "http://127.0.0.1:$port" 2>&1) || true
-      name="no key in ${call%%:*}, $reason, $key"
-      if grep -qF -e "$key" -e "$encoded" <<< "$out"; then echo "FAIL $name: the key is shown"; failed=1
-      elif ! grep -q "^Exception: Failed to fetch API response from http://127.0.0.1:$port/${call#*:}: .*$reason" <<< "$out"; then
-        echo "FAIL $name: $out"; failed=1
+        -d zend.exception_string_param_max_len=100000 "$leak" "${call%%:*}" "$key" "http://127.0.0.1:$base" 2>&1) || true
+      name="no key or URL in ${call%%:*}, $base, $key"
+      if grep -qF -e "$key" -e "$form" -e "http://" <<< "$out"; then echo "FAIL $name: $out"; failed=1
+      elif ! grep -q "^Exception: $message ${call#*:}: .*$reason" <<< "$out"; then echo "FAIL $name: $out"; failed=1
       else echo "PASS $name"; fi
     done
   done
