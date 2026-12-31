@@ -18,11 +18,7 @@ composer require carsxe/carsxe
 
 This will automatically download the library and its dependencies into your project.
 
-If you installed the library on PHP 8 and got version 0.1.0 (saved as `^0.1.0` in your `composer.json`), run this once to upgrade:
-
-```bash
-composer require carsxe/carsxe:^2.0
-```
+If you installed the library on PHP 8 and got an old release, run the same command again to upgrade. It also updates the version saved in your `composer.json`.
 
 ---
 
@@ -137,7 +133,7 @@ $marketValue = $carsxe->marketValue(['vin' => 'WBAFR7C57CC811956', 'state' => 'C
 
 This is the legacy v1 endpoint (`GET /marketvalue`). It still works for existing integrations. For new code, use `marketValue` (v2), which also supports `state`, `mileage` and `condition`.
 
-> **Version note:** This method needs the next `carsxe/carsxe` release after 2.0.2. In 2.0.2 and earlier, calling it throws an `Error` (`Call to undefined method`).
+> **Note:** This method is not in every release. In a release without it, calling it throws an `Error` (`Call to undefined method`). To upgrade to the newest release, run `composer require carsxe/carsxe`. If it is still missing, it is not published yet.
 
 **Required:**
 
@@ -431,7 +427,7 @@ $variants = $carsxe->ymmOptions(['year' => '2026', 'make' => 'Toyota', 'model' =
 
 ---
 
-> **Version note:** The 14 methods below, from `recallsCampaigns` to `watchlistEvents`, need the next `carsxe/carsxe` release after 2.0.2. In 2.0.2 and earlier, calling them throws an `Error` (`Call to undefined method`).
+> **Note:** The 14 methods below, from `recallsCampaigns` to `watchlistEvents`, are not in every release. In a release without them, calling them throws an `Error` (`Call to undefined method`). To upgrade to the newest release, run `composer require carsxe/carsxe`. If they are still missing, they are not published yet.
 
 ### `recallsCampaigns` – Look up a manufacturer [recall campaign](https://carsxe.com/recalls-campaigns) code
 
@@ -746,7 +742,7 @@ $events = $carsxe->watchlistEvents(['limit' => 25]);
 
 ## Timeout
 
-> **Version note:** This section needs the next `carsxe/carsxe` release after 2.0.2.
+> **Note:** `setTimeout` is not in every release.
 
 Requests wait up to 600 seconds to connect and for each read of the response, so slow batch calls can finish. To change this for one client:
 
@@ -760,7 +756,7 @@ If your app changed PHP's `default_socket_timeout` from its default of 60, the c
 
 ## Errors
 
-A failed request, including any 4xx or 5xx response, throws an `Exception` with the reason and, if there is one, the HTTP status code. From the next release after 2.0.2:
+A failed request, including any 4xx or 5xx response, throws an `Exception` with the reason and, if there is one, the HTTP status code. In newer releases:
 
 - Error messages never contain the request URL or your API key.
 - A response that is not valid JSON throws an `Exception` that starts with `Invalid JSON in API response`.
